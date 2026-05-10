@@ -1,10 +1,23 @@
+````md
 # ChainVIN
 
 ## NFT-Based Decentralized Vehicle Passport
 
-ChainVIN is a decentralized application concept for creating immutable vehicle history records on blockchain.
+ChainVIN is a decentralized application for creating immutable vehicle history records on blockchain.
 
-The project is built as a university blockchain assignment for the Digital Currencies and Blockchain course. Its main goal is to demonstrate how smart contracts can be used to reduce fraud in the used vehicle market by storing ownership, service records, mileage history, accident events, and verification status in a transparent and tamper-resistant way.
+The project is built as a university blockchain assignment for the **Digital Currencies and Blockchain** course. Its main goal is to demonstrate how smart contracts can be used to reduce fraud in the used vehicle market by storing ownership, service records, mileage history, accident events, and verification status in a transparent and tamper-resistant way.
+
+---
+
+## Live Demo
+
+Public frontend:
+
+```text
+https://chain-vin.vercel.app/
+````
+
+The frontend is deployed on Vercel and connects to the ChainVIN smart contract deployed on Ethereum Sepolia.
 
 ---
 
@@ -12,15 +25,17 @@ The project is built as a university blockchain assignment for the Digital Curre
 
 The used car market often suffers from trust problems:
 
-- mileage rollback fraud
-- hidden accidents
-- fake service history
-- manipulated ownership records
-- missing or deleted vehicle documentation
+* mileage rollback fraud
+* hidden accidents
+* fake service history
+* manipulated ownership records
+* missing or deleted vehicle documentation
 
 ChainVIN solves this by creating a blockchain-based vehicle passport.
 
 Each registered vehicle is represented by an ERC721 NFT. The NFT represents ownership of the vehicle passport, while service records and vehicle events are permanently stored in the smart contract.
+
+The goal is not to replace physical vehicle inspection, but to make manipulation of historical records much harder.
 
 ---
 
@@ -30,10 +45,10 @@ Each registered vehicle is represented by an ERC721 NFT. The NFT represents owne
 
 A vehicle owner can register a vehicle by entering:
 
-- VIN hash
-- brand
-- model
-- year
+* VIN hash
+* brand
+* model
+* year
 
 After registration, the contract mints an NFT to the owner's wallet.
 
@@ -47,19 +62,40 @@ This means that the initial data was entered by the owner and should not be full
 
 ---
 
-### Service Center
+### Admin / Contract Owner
+
+The admin is the account that deployed the smart contract and owns it through OpenZeppelin `Ownable`.
+
+The admin can:
+
+* add verified service centers
+* remove verified service centers
+* manage who is allowed to submit trusted vehicle records
+
+Service centers cannot verify themselves. They must be approved by the admin.
+
+---
+
+### Verified Service Center
 
 A service center cannot register itself.
 
 The process is:
 
 ```text
-Service center contacts admin off-chain
+Service center provides its public wallet address
 Admin verifies the service center on-chain
 Service center can now add vehicle records
 ```
 
 Only verified service centers can add trusted service records.
+
+A verified service center can submit:
+
+* maintenance records
+* inspection records
+* accident records
+* mileage updates
 
 ---
 
@@ -69,13 +105,15 @@ A buyer can check the vehicle history without owning the vehicle.
 
 The buyer can inspect:
 
-- vehicle data
-- NFT owner
-- service records
-- mileage history
-- accident records
-- suspicious mileage flags
-- verification status
+* vehicle data
+* NFT owner
+* service records
+* mileage history
+* accident records
+* suspicious mileage flags
+* verification status
+
+This allows the buyer to make a more informed decision before purchasing a used car.
 
 ---
 
@@ -83,10 +121,12 @@ The buyer can inspect:
 
 The contract uses three verification states:
 
-```text
-Unverified
-Partial
-Verified
+```solidity
+enum VerificationStatus {
+    Unverified,
+    Partial,
+    Verified
+}
 ```
 
 ### Unverified
@@ -146,16 +186,91 @@ contracts/ChainVIN.sol
 
 It implements:
 
-- ERC721 vehicle passport NFT
-- vehicle registration
-- verified service centers
-- service record creation
-- ownership transfer
-- automatic ownership transfer record
-- mileage rollback detection
-- verification status calculation
-- VIN hash lookup
-- suspicious record detection
+* ERC721 vehicle passport NFT
+* vehicle registration
+* verified service centers
+* service record creation
+* ownership transfer
+* automatic ownership transfer record
+* mileage rollback detection
+* verification status calculation
+* VIN hash lookup
+* suspicious record detection
+* admin-only service center management
+
+---
+
+## Frontend Features
+
+The project includes a React + TypeScript frontend.
+
+The frontend allows users to:
+
+* connect MetaMask wallet
+* check that the wallet is connected to Ethereum Sepolia
+* register a new vehicle
+* search a vehicle by VIN
+* view vehicle details and history
+* view verification status
+* add service records as a verified service center
+* add or remove service centers as the contract owner
+* transfer a vehicle passport NFT to another wallet
+* see transaction states and error messages
+
+The frontend does not require or store private keys. All transactions are signed by the user through MetaMask.
+
+---
+
+## Architecture Overview
+
+```text
+User Browser
+    |
+    | MetaMask wallet connection
+    v
+React + TypeScript Frontend
+    |
+    | wagmi / viem contract calls
+    v
+ChainVIN Smart Contract on Sepolia
+    |
+    | stores vehicle passports and service records
+    v
+Ethereum Sepolia Blockchain
+```
+
+### Smart Contract Layer
+
+The Solidity contract contains the core business logic:
+
+* vehicle registration
+* NFT minting
+* service center verification
+* service record storage
+* mileage rollback detection
+* ownership transfer tracking
+
+### Frontend Layer
+
+The frontend provides a user interface for interacting with the deployed contract.
+
+It uses:
+
+* React
+* TypeScript
+* Vite
+* wagmi
+* viem
+* MetaMask
+* Vercel deployment
+
+### Blockchain Interaction
+
+The frontend uses the deployed contract address and ABI to interact with the smart contract.
+
+Read operations are performed directly through the provider.
+
+Write operations require MetaMask confirmation and are sent as real Sepolia transactions.
 
 ---
 
@@ -213,33 +328,24 @@ enum RecordType {
 
 ---
 
-## Verification Status
-
-```solidity
-enum VerificationStatus {
-    Unverified,
-    Partial,
-    Verified
-}
-```
-
----
-
 ## Main User Flow
 
 ### 1. Service Center Verification
 
 ```text
 Service center wants to join the system
-Service center contacts admin off-chain
-Admin calls addServiceCenter()
+Service center provides its public wallet address to the admin
+Admin connects MetaMask to the frontend
+Admin calls addServiceCenter(address)
 Service center becomes verified
 ```
 
 ### 2. Vehicle Registration
 
 ```text
+Owner connects wallet
 Owner enters VIN, brand, model, and year
+Frontend sends transaction to the contract
 Smart contract mints an ERC721 NFT
 Vehicle status is Unverified
 ```
@@ -248,6 +354,7 @@ Vehicle status is Unverified
 
 ```text
 Owner visits verified service center
+Service center connects wallet
 Service center adds mileage and vehicle condition
 Vehicle status changes to Partial
 ```
@@ -278,7 +385,7 @@ Full history stays connected to the vehicle tokenId
 ### 7. Buyer Inspection
 
 ```text
-Buyer searches vehicle by VIN hash
+Buyer searches vehicle by VIN
 Buyer sees history, status, mileage flags, and records
 Buyer makes a more informed purchase decision
 ```
@@ -291,14 +398,14 @@ A centralized database can be changed, manipulated, or deleted by its owner.
 
 ChainVIN uses blockchain because vehicle history benefits from:
 
-- immutability
-- transparent ownership
-- tamper-resistant records
-- public verification
-- decentralized trust
-- permanent audit trail
+* immutability
+* transparent ownership
+* tamper-resistant records
+* public verification
+* decentralized trust
+* permanent audit trail
 
-The goal is not to replace physical inspection, but to make manipulation of historical records much harder.
+Blockchain does not make real-world information automatically true, but it makes already submitted records hard to manipulate or erase.
 
 ---
 
@@ -350,26 +457,44 @@ The NFT transfer records ownership transfer of the vehicle passport, but payment
 
 ---
 
+### 6. IPFS Upload Is Not Implemented Yet
+
+The smart contract supports storing an `ipfsHash` for service records.
+
+However, the current MVP does not include automatic file upload to IPFS from the frontend.
+
+---
+
 ## Technology Stack
 
 ### Smart Contracts
 
-- Solidity `0.8.28`
-- OpenZeppelin ERC721
-- OpenZeppelin Ownable
-- Hardhat 3
-- viem
+* Solidity `0.8.28`
+* OpenZeppelin ERC721
+* OpenZeppelin Ownable
+* Hardhat 3
+* viem
+
+### Frontend
+
+* React
+* TypeScript
+* Vite
+* wagmi
+* viem
+* MetaMask
+* Vercel
 
 ### Testing
 
-- Hardhat 3 native `node:test`
-- viem integration tests
-- Solidity fuzz tests
-- Foundry-compatible Solidity tests
+* Hardhat 3 native `node:test`
+* viem integration tests
+* Solidity fuzz tests
+* Foundry-compatible Solidity tests
 
 ### Network
 
-- Ethereum Sepolia testnet
+* Ethereum Sepolia testnet
 
 ---
 
@@ -387,6 +512,12 @@ The NFT transfer records ownership transfer of the vehicle passport, but payment
 Ethereum Sepolia
 ```
 
+### Chain ID
+
+```text
+11155111
+```
+
 ### Explorer
 
 ```text
@@ -397,6 +528,18 @@ The contract is deployed on a public EVM-compatible testnet.
 
 ---
 
+## Public Frontend Deployment
+
+The frontend is hosted on Vercel:
+
+```text
+https://chain-vin.vercel.app/
+```
+
+This deployment allows users to connect MetaMask and interact with the deployed Sepolia contract through a web interface.
+
+---
+
 ## Project Structure
 
 ```text
@@ -404,13 +547,29 @@ chainvin/
   contracts/
     ChainVIN.sol
 
+  frontend/
+    src/
+      app/
+      entities/
+      features/
+      pages/
+      shared/
+    public/
+    package.json
+    vite.config.ts
+    README.md
+    .env.example
+
   test/
     ChainVIN.ts
     ChainVINFuzz.t.sol
 
   scripts/
     deploy.mjs
+    deploy.ts
 
+  ChainVIN_flat.sol
+  FRONT.md
   hardhat.config.ts
   package.json
   package-lock.json
@@ -423,7 +582,9 @@ chainvin/
 
 ## Setup Instructions
 
-### 1. Install Dependencies
+### 1. Install Smart Contract Dependencies
+
+From the project root:
 
 ```bash
 npm install
@@ -431,13 +592,13 @@ npm install
 
 ### 2. Create Environment File
 
-Create `.env`:
+Create `.env` from `.env.example`:
 
 ```bash
-touch .env
+cp .env.example .env
 ```
 
-Add:
+Add your local values:
 
 ```env
 PRIVATE_KEY=
@@ -448,6 +609,8 @@ ETHERSCAN_API_KEY=
 Do not commit `.env`.
 
 Use `.env.example` for public repository configuration.
+
+The private key is used only for local deployment or scripts. It is not used by the frontend.
 
 ---
 
@@ -495,6 +658,45 @@ After deployment, the script prints the deployed contract address.
 
 ---
 
+## Run Frontend Locally
+
+From the frontend directory:
+
+```bash
+cd frontend
+npm install
+npm run dev
+```
+
+For production build:
+
+```bash
+npm run build
+```
+
+The frontend uses public configuration values such as contract address and chain ID.
+
+A private key is never needed in the frontend.
+
+---
+
+## Frontend Configuration
+
+The frontend can use `.env` values based on `frontend/.env.example`.
+
+Example:
+
+```env
+VITE_CHAINVIN_ADDRESS=0xbca867f101e3be534414b45f33bbf0588329863f
+VITE_CHAIN_ID=11155111
+```
+
+Only public values should be placed in frontend environment variables.
+
+Never put a private key or seed phrase into the frontend.
+
+---
+
 ## Testing
 
 The project includes both normal unit tests and fuzz tests.
@@ -509,16 +711,16 @@ test/ChainVIN.ts
 
 Covered scenarios:
 
-- vehicle registration
-- NFT minting
-- service center verification
-- service record creation
-- mileage rollback detection
-- automatic verification status
-- vehicle ownership transfer
-- duplicate VIN rejection
-- unauthorized service record rejection
-- unauthorized ownership transfer rejection
+* vehicle registration
+* NFT minting
+* service center verification
+* service record creation
+* mileage rollback detection
+* automatic verification status
+* vehicle ownership transfer
+* duplicate VIN rejection
+* unauthorized service record rejection
+* unauthorized ownership transfer rejection
 
 ### Solidity Fuzz Tests
 
@@ -530,10 +732,10 @@ test/ChainVINFuzz.t.sol
 
 Fuzz-tested properties:
 
-- vehicle registration with random valid input
-- mileage rollback always creates suspicious flag
-- only owner can transfer vehicle
-- unverified addresses cannot add service records
+* vehicle registration with random valid input
+* mileage rollback always creates suspicious flag
+* only owner can transfer vehicle
+* unverified addresses cannot add service records
 
 Current test result:
 
@@ -586,14 +788,14 @@ npx hardhat test --gas-stats
 
 ### Gas Results
 
-| Function | Average Gas |
-|---|---:|
-| registerVehicle | 279,488 |
-| addServiceCenter | 48,075 |
-| addServiceRecord | 203,793 |
-| transferVehicle | 202,955 |
-| getVerificationStatus | 30,310 |
-| hasSuspiciousRecords | 31,412 |
+| Function              | Average Gas |
+| --------------------- | ----------: |
+| registerVehicle       |     279,488 |
+| addServiceCenter      |      48,075 |
+| addServiceRecord      |     203,793 |
+| transferVehicle       |     202,955 |
+| getVerificationStatus |      30,310 |
+| hasSuspiciousRecords  |      31,412 |
 
 Deployment gas:
 
@@ -681,10 +883,10 @@ The contract stores `bytes32 vinHash` instead of raw VIN text.
 
 Benefits:
 
-- cheaper storage
-- better privacy
-- fixed-size value
-- easier lookup
+* cheaper storage
+* better privacy
+* fixed-size value
+* easier lookup
 
 ---
 
@@ -694,9 +896,9 @@ Record and verification types are represented as enums.
 
 Benefits:
 
-- cheaper storage
-- cheaper comparisons
-- fewer invalid values
+* cheaper storage
+* cheaper comparisons
+* fewer invalid values
 
 ---
 
@@ -710,9 +912,9 @@ mapping(bytes32 => uint256) private tokenIdByVinHash;
 
 Benefits:
 
-- constant-time lookup
-- avoids array iteration
-- better scalability
+* constant-time lookup
+* avoids array iteration
+* better scalability
 
 ---
 
@@ -722,9 +924,9 @@ The contract stores only IPFS hashes instead of full documents.
 
 Benefits:
 
-- avoids expensive on-chain file storage
-- keeps blockchain data compact
-- still allows integrity verification
+* avoids expensive on-chain file storage
+* keeps blockchain data compact
+* still allows integrity verification
 
 ---
 
@@ -734,17 +936,17 @@ The verification status is calculated from service records instead of being stor
 
 Benefits:
 
-- avoids inconsistent status values
-- prevents manual manipulation
-- reduces extra storage writes
+* avoids inconsistent status values
+* prevents manual manipulation
+* reduces extra storage writes
 
 Trade-off:
 
-- reading status becomes more expensive as record count grows
+* reading status becomes more expensive as record count grows
 
 Possible production improvement:
 
-- store a separate `serviceRecordCount` counter per vehicle
+* store a separate `serviceRecordCount` counter per vehicle
 
 ---
 
@@ -752,25 +954,48 @@ Possible production improvement:
 
 The contract includes:
 
-- admin-only service center verification
-- only verified service centers can add service records
-- only NFT owner can transfer vehicle through `transferVehicle`
-- duplicate VIN hash protection
-- invalid vehicle protection
-- mileage rollback flagging
-- immutable service history
+* admin-only service center verification
+* only verified service centers can add service records
+* only NFT owner can transfer vehicle through `transferVehicle`
+* duplicate VIN hash protection
+* invalid vehicle protection
+* mileage rollback flagging
+* immutable service history
+
+---
+
+## Bonus Features
+
+The project includes features that go beyond the basic requirements:
+
+### 1. Hosted Public Frontend
+
+The frontend is deployed publicly on Vercel:
+
+```text
+https://chain-vin.vercel.app/
+```
+
+### 2. Advanced Testing
+
+The project includes Solidity fuzz tests for important security and correctness properties.
+
+### 3. Gas Optimization Report
+
+The README contains measured gas usage and explains optimization decisions.
 
 ---
 
 ## Known Limitations
 
-- The system cannot verify real-world vehicle data by itself.
-- A trusted service center can still submit false information.
-- Owner-provided initial data is not trusted.
-- Events not submitted by service centers are invisible.
-- Payment for car sale is outside the system.
-- IPFS upload is planned but not implemented in the current MVP.
-- Frontend is planned as the next development step.
+* The system cannot verify real-world vehicle data by itself.
+* A trusted service center can still submit false information.
+* Owner-provided initial data is not trusted.
+* Events not submitted by service centers are invisible.
+* Payment for car sale is outside the system.
+* IPFS upload is planned but not implemented in the current MVP.
+* The current version is focused on the vehicle passport workflow, not on a full vehicle marketplace.
+* The verification model is admin-based, not DAO-based.
 
 ---
 
@@ -778,16 +1003,16 @@ The contract includes:
 
 Possible future extensions:
 
-- React frontend with MetaMask integration
-- public frontend deployment on Vercel
-- IPFS upload for documents
-- service center reputation
-- dispute system
-- insurance integration
-- vehicle marketplace module
-- EV battery passport
-- DAO-based service center verification
-- QR code for vehicle passport lookup
+* IPFS upload for service documents directly from the frontend
+* service center reputation system
+* dispute system for incorrect records
+* insurance company integration
+* vehicle marketplace module
+* EV battery passport
+* DAO-based service center verification
+* QR code for vehicle passport lookup
+* role-based frontend dashboards
+* better indexing through a subgraph or backend indexer
 
 ---
 
@@ -795,13 +1020,14 @@ Possible future extensions:
 
 Generative AI tools were used during development for:
 
-- brainstorming project idea
-- designing architecture
-- improving README structure
-- reviewing smart contract logic
-- generating test ideas
-- explaining gas optimization decisions
-- preparing project presentation content
+* brainstorming project idea
+* designing architecture
+* improving README structure
+* reviewing smart contract logic
+* generating test ideas
+* explaining gas optimization decisions
+* preparing project presentation content
+* improving frontend structure and user flow descriptions
 
 All generated code and design decisions were reviewed, modified, and tested by the project authors.
 
@@ -811,15 +1037,17 @@ All generated code and design decisions were reviewed, modified, and tested by t
 
 During this project we learned:
 
-- how to design a practical blockchain use-case
-- how ERC721 can represent real-world asset ownership
-- how to use Hardhat 3
-- how to write Solidity smart contracts
-- how to write viem-based integration tests
-- how to write Solidity fuzz tests
-- how to deploy contracts to Sepolia
-- how to reason about gas optimization
-- how to document smart contract limitations honestly
+* how to design a practical blockchain use-case
+* how ERC721 can represent real-world asset ownership
+* how to use Hardhat 3
+* how to write Solidity smart contracts
+* how to write viem-based integration tests
+* how to write Solidity fuzz tests
+* how to deploy contracts to Sepolia
+* how to connect a frontend to a deployed contract
+* how to use MetaMask for wallet-based transactions
+* how to reason about gas optimization
+* how to document smart contract limitations honestly
 
 ---
 
@@ -830,3 +1058,6 @@ ChainVIN demonstrates how blockchain can be used outside of simple token or DeFi
 The project creates an NFT-based decentralized vehicle passport where ownership, service records, mileage history, and suspicious events are stored transparently and permanently.
 
 Although blockchain cannot directly verify the physical condition of a car, it can provide a tamper-resistant history layer that makes fraud harder and gives buyers more trustworthy information.
+
+```
+```
