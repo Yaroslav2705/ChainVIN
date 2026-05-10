@@ -1,4 +1,3 @@
-````md
 # ChainVIN
 
 ## NFT-Based Decentralized Vehicle Passport
